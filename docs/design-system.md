@@ -105,6 +105,19 @@ Base visual única do MVP. Consolida a spec do Designer na Issue #3 e vale para 
 - Link curto em destaque: `var(--color-primary)`, `font-size: 18px`, `font-weight: 600`.
 - Link original truncado em até 2 linhas, com `title` para o valor completo.
 
+### `QrCodeBlock` (Issue #32, feature #28)
+
+Bloco do QR Code do link curto. Aparece **somente** em dois lugares: no resultado da criação (`ResultCard` da Home) e no detalhe das estatísticas. **Nunca na lista** de estatísticas. O conteúdo do QR é sempre o `shortUrl` completo (o mesmo do botão “Copiar”), nunca a URL original longa — assim o clique continua contado. Nenhuma regra de negócio nova: geração e download vêm da #28/#33.
+
+- **Estrutura (topo → baixo):** separador `1px solid var(--color-border)`; rótulo curto **`QR Code do link curto`** (`--font-size-sm`, `--font-weight-semibold`, `--color-text-primary`); imagem do QR; legenda **`Aponte a câmera para abrir o link`** (`--font-size-sm`, `--color-text-secondary`); botão secundário **`Baixar QR Code`**.
+- **Imagem:** módulos escuros sobre fundo branco, sem inverter cores e sem usar cores da marca (exceção consciente aos tokens de cor: QR exige preto `#000000` sobre branco `#FFFFFF` para leitura impressa; não trocar por `--color-primary`). Zona de silêncio (quiet zone) mínima de **4 módulos** em volta, incluída na própria imagem gerada — não é padding CSS.
+- **Tamanho de exibição:** 160px × 160px no desktop, `max-width: 100%` e `height: auto` no mobile (nunca maior que a largura do card, nunca com rolagem lateral), centralizado no bloco; `image-rendering: pixelated` para manter os módulos nítidos ao ampliar na tela.
+- **Download:** botão `ButtonSecondary` “Baixar QR Code” (fundo transparente, borda `--color-border`, altura 48px no desktop / 44px no mobile) gerando **PNG** com pelo menos 512×512px (legível impresso em tamanho razoável, independente do tamanho de exibição de 160px), fundo branco e quiet zone de 4 módulos já embutidas. Nome do arquivo: **`qr-code-{code}.png`** (código como na URL). Desktop: botão abaixo da legenda, alinhado ao centro do bloco. Mobile: largura total do bloco, abaixo da legenda.
+- **Acessibilidade:** `alt` descrevendo o destino — **`QR Code do link curto: {shortUrl}`**; o QR nunca é a única forma de obter o link (o `shortUrl` clicável/selecionável e o botão “Copiar” continuam ao lado, como hoje). O botão de download tem nome acessível “Baixar QR Code” e foco visível no padrão dos demais botões.
+- **Gerando:** enquanto a imagem é produzida, reservar o mesmo espaço de 160px (caixa `--color-bg-page`, `--radius-md`) para não deslocar o restante do card; sem spinner nem texto extra.
+- **Erro de geração:** esconder o bloco inteiro (rótulo, imagem, legenda e botão) sem mensagem de erro e sem quebrar copiar, link curto nem estatísticas — para o usuário é como se o bloco não existisse. Nada de placeholder quebrado ou ícone genérico.
+- **Mobile (390×844):** bloco em coluna única ocupando a largura do card, QR limitado a essa largura, botão em largura total com alvo ≥44px, separador e espaçamentos `--spacing-md`; sem rolagem lateral.
+
 ## Estados
 
 ### Inicial

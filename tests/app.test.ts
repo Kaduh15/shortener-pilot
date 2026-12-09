@@ -180,6 +180,24 @@ describe("API de links", () => {
 });
 
 describe("colisão de códigos", () => {
+  it("retorna o id real do registro criado", () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "shortener-id-"));
+    const db = createDatabase(path.join(tempDir, "app.db"));
+
+    try {
+      const first = createLink(db, "https://exemplo.com/1", () => "AAAAAAA");
+      const second = createLink(db, "https://exemplo.com/2", () => "BBBBBBB");
+
+      expect(first.id).toBe(1);
+      expect(second.id).toBe(2);
+      expect(findByCode(db, first.code)?.id).toBe(first.id);
+      expect(findByCode(db, second.code)?.id).toBe(second.id);
+    } finally {
+      db.close();
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
   it("tenta outro código quando o banco já tem o código sorteado", () => {
     const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "shortener-collision-"));
     const db = createDatabase(path.join(tempDir, "app.db"));

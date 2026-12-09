@@ -62,8 +62,14 @@ export function createLink(
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     const code = generate();
     try {
-      insert.run(code, originalUrl, createdAt);
-      return { id: 0, code, originalUrl, clicks: 0, createdAt };
+      const info = insert.run(code, originalUrl, createdAt);
+      return {
+        id: Number(info.lastInsertRowid),
+        code,
+        originalUrl,
+        clicks: 0,
+        createdAt,
+      };
     } catch (error) {
       if (!isUniqueViolation(error) || attempt === maxAttempts) {
         throw error;

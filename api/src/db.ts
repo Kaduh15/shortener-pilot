@@ -20,6 +20,22 @@ export function migrate(db: Database.Database, migrationsDir: string = MIGRATION
     if (version <= currentVersion) {
       return;
     }
+    // A migração 002 cria índice UNIQUE em lower(code): se já houver códigos
+    // que colidem ignorando a caixa, abortar com mensagem clara, sem apagar
+    // ou alterar dados, em vez de deixar o erro cru do SQLite.
+    if (file.startsWith("002")) {
+      const collisions = db
+        .prepare(
+          "SELECT lower(code) AS lowered, COUNT(*) AS total FROM links GROUP BY lowered HAVING total > 1"
+        )
+        .all() as Array<{ lowered: string; total: number }>;
+      if (collisions.length > 0) {
+        const codes = collisions.map((row) => row.lowered).join(", ");
+        throw new Error(
+          `Migração 002 abortada: há códigos duplicados ignorando maiúsculas/minúsculas (${codes}). Resolva os duplicados manualmente; nenhum dado foi apagado.`
+        );
+      }
+    }
     const sql = fs.readFileSync(path.join(migrationsDir, file), "utf8");
     db.exec(sql);
     db.pragma(`user_version = ${version}`);

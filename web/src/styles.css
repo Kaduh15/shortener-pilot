@@ -109,6 +109,12 @@ h1 {
   color: var(--color-text-primary);
 }
 
+.field-help {
+  margin: 0;
+  font-size: var(--font-size-sm);
+  color: var(--color-text-secondary);
+}
+
 .text-input {
   width: 100%;
   min-height: 44px;

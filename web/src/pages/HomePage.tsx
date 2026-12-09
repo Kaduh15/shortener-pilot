@@ -2,22 +2,26 @@ import { useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
   INVALID_URL_MESSAGE,
+  NETWORK_ERROR_MESSAGE,
   shortenUrl,
   type ShortLink,
 } from "../api";
+import { CustomLinkNameField } from "../components/CustomLinkNameField";
 import { ResultCard } from "../components/ResultCard";
 
 type Status = "idle" | "loading" | "success";
 
 export function HomePage() {
   const [url, setUrl] = useState("");
+  const [customCode, setCustomCode] = useState("");
   const [status, setStatus] = useState<Status>("idle");
-  const [error, setError] = useState<string | null>(null);
+  const [urlError, setUrlError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
   const [result, setResult] = useState<ShortLink | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const isLoading = status === "loading";
-  const hasError = error !== null;
+  const hasUrlError = urlError !== null;
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -26,40 +30,59 @@ export function HomePage() {
     }
 
     const trimmed = url.trim();
+    const trimmedName = customCode.trim();
     if (!trimmed) {
-      setError(INVALID_URL_MESSAGE);
+      setUrlError(INVALID_URL_MESSAGE);
       return;
     }
 
-    setError(null);
+    setUrlError(null);
+    setNameError(null);
     setStatus("loading");
 
     try {
-      const link = await shortenUrl(trimmed);
+      const link = await shortenUrl(trimmed, trimmedName || undefined);
       setResult(link);
       setStatus("success");
     } catch (cause) {
-      setError(
-        cause instanceof ApiError
-          ? cause.message
-          : "Não foi possível encurtar agora. Tente novamente."
-      );
+      const message =
+        cause instanceof ApiError ? cause.message : NETWORK_ERROR_MESSAGE;
+      // A API não diz qual campo falhou: a mensagem de URL é conhecida e o
+      // restante (nome inválido/reservado/em uso) pertence ao campo de nome.
+      if (trimmedName && message !== INVALID_URL_MESSAGE) {
+        setNameError(message);
+      } else {
+        setUrlError(message);
+      }
       setStatus("idle");
     }
   }
 
   function restart() {
     setUrl("");
+    setCustomCode("");
     setResult(null);
-    setError(null);
+    setUrlError(null);
+    setNameError(null);
     setStatus("idle");
     inputRef.current?.focus();
   }
 
   function handleUrlChange(value: string) {
     setUrl(value);
-    if (error) {
-      setError(null);
+    if (urlError) {
+      setUrlError(null);
+    }
+    if (result) {
+      setResult(null);
+      setStatus("idle");
+    }
+  }
+
+  function handleCustomCodeChange(value: string) {
+    setCustomCode(value);
+    if (nameError) {
+      setNameError(null);
     }
     if (result) {
       setResult(null);
@@ -90,11 +113,11 @@ export function HomePage() {
               inputMode="url"
               autoComplete="url"
               spellCheck={false}
-              className={`text-input${hasError ? " text-input--error" : ""}`}
+              className={`text-input${hasUrlError ? " text-input--error" : ""}`}
               placeholder="https://exemplo.com/caminho"
               value={url}
               disabled={isLoading}
-              aria-invalid={hasError}
+              aria-invalid={hasUrlError}
               aria-describedby="url-error"
               onChange={(event) => handleUrlChange(event.target.value)}
               autoFocus
@@ -102,12 +125,19 @@ export function HomePage() {
             <p
               id="url-error"
               className="field-error"
-              role="alert"
+              role={urlError ? "alert" : undefined}
               aria-live="polite"
             >
-              {error}
+              {urlError}
             </p>
           </div>
+
+          <CustomLinkNameField
+            value={customCode}
+            onChange={handleCustomCodeChange}
+            disabled={isLoading}
+            error={nameError}
+          />
 
           <button
             type="submit"

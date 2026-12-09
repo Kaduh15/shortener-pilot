@@ -68,16 +68,20 @@ export async function getLink(code: string): Promise<LinkStats> {
 
 /**
  * Cria o link curto na API da Issue #2.
- * `400` devolve a mensagem do contrato; falha de rede recebe texto próprio.
+ * `customCode` é opcional (Issue #29): ausente/vazio gera o código automático.
+ * `400`/`409` devolvem a mensagem do contrato; falha de rede recebe texto próprio.
  */
-export async function shortenUrl(url: string): Promise<ShortLink> {
+export async function shortenUrl(
+  url: string,
+  customCode?: string
+): Promise<ShortLink> {
   let response: Response;
 
   try {
     response = await fetch(`${API_BASE}/api/links`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
+      body: JSON.stringify(customCode ? { url, customCode } : { url }),
     });
   } catch {
     throw new ApiError(NETWORK_ERROR_MESSAGE);

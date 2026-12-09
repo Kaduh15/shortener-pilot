@@ -93,8 +93,66 @@ describe("HomePage", () => {
     );
   });
 
-  it("valida campo vazio e não chama a API", async () => {
+  it("envia o nome escolhido junto da URL", async () => {
+    const namedLink = {
+      ...LINK,
+      code: "promocao",
+      shortUrl: "https://sho.rt/promocao",
+    };
+    fetchMock.mockResolvedValue(jsonResponse(201, namedLink));
+
     const user = userEvent.setup();
+    render(<HomePage />);
+    await user.type(
+      screen.getByLabelText("URL longa"),
+      LINK.originalUrl
+    );
+    await user.type(
+      screen.getByLabelText("Nome do link (opcional)"),
+      "promocao"
+    );
+    await user.click(screen.getByRole("button", { name: "Encurtar" }));
+
+    expect(
+      await screen.findByRole("link", { name: namedLink.shortUrl })
+    ).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/links",
+      expect.objectContaining({
+        body: JSON.stringify({
+          url: LINK.originalUrl,
+          customCode: "promocao",
+        }),
+      })
+    );
+  });
+
+  it.each([
+    [400, "Esse nome é reservado. Escolha outro nome.", "stats"],
+    [409, "Esse nome já está em uso. Escolha outro nome.", "promocao"],
+  ])(
+    "mostra a mensagem do servidor (%i) junto ao campo de nome sem apagar o digitado",
+    async (status, message, typedName) => {
+      fetchMock.mockResolvedValue(jsonResponse(status, { error: message }));
+
+      const user = userEvent.setup();
+      render(<HomePage />);
+      await user.type(
+        screen.getByLabelText("URL longa"),
+        LINK.originalUrl
+      );
+      const nameInput = screen.getByLabelText("Nome do link (opcional)");
+      await user.type(nameInput, typedName);
+      await user.click(screen.getByRole("button", { name: "Encurtar" }));
+
+      expect(await screen.findByRole("alert")).toHaveTextContent(message);
+      expect(nameInput).toHaveValue(typedName);
+      expect(nameInput).toHaveAttribute("aria-invalid", "true");
+      expect(screen.queryByText(LINK.shortUrl)).not.toBeInTheDocument();
+    }
+  );
+
+  it("valida campo vazio e não chama a API", async () => {    const user = userEvent.setup();
     render(<HomePage />);
     await user.click(screen.getByRole("button", { name: "Encurtar" }));
 
@@ -125,6 +183,7 @@ describe("HomePage", () => {
     });
     expect(loadingButton).toBeDisabled();
     expect(screen.getByLabelText("URL longa")).toBeDisabled();
+    expect(screen.getByLabelText("Nome do link (opcional)")).toBeDisabled();
 
     resolveRequest(jsonResponse(201, LINK));
     expect(await screen.findByRole("link", { name: LINK.shortUrl })).toBeVisible();

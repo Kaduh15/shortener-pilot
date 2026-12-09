@@ -68,15 +68,38 @@ docker compose up -d --build api
 - Código existente: `302` para a URL original, com `Cache-Control: no-store`, e incremento atômico de `clicks`.
 - Código inexistente: `404` com página HTML "Link não encontrado" e link para a página inicial. Não incrementa contador.
 
+### `GET /api/links`
+
+Lista pública de todos os links (sem autenticação no MVP), do mais recente
+para o mais antigo (`created_at DESC, id DESC`), sem paginação. Lista vazia
+retorna `200` com `"links": []`.
+
+`200`:
+
+```json
+{
+  "links": [
+    {
+      "code": "Ab3xY9z",
+      "shortUrl": "https://<BASE_URL>/Ab3xY9z",
+      "originalUrl": "https://exemplo.com/caminho",
+      "clicks": 1,
+      "createdAt": "2026-12-09T13:48:52.000Z"
+    }
+  ]
+}
+```
+
 ### `GET /api/links/:code`
 
-Apoio ao QA (não é tela do produto).
+Detalhe de um link (apoio ao QA e à página de estatísticas).
 
 `200`:
 
 ```json
 {
   "code": "Ab3xY9z",
+  "shortUrl": "https://<BASE_URL>/Ab3xY9z",
   "originalUrl": "https://exemplo.com/caminho",
   "clicks": 1,
   "createdAt": "2026-12-09T13:48:52.000Z"

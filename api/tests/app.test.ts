@@ -166,6 +166,7 @@ describe("API de links", () => {
       const response = await request(app).get(`/api/links/${created.body.code}`).expect(200);
       expect(response.body).toMatchObject({
         code: created.body.code,
+        shortUrl: `${BASE_URL}/${created.body.code}`,
         originalUrl: "https://exemplo.com/detalhe",
         clicks: 0,
       });
@@ -175,6 +176,68 @@ describe("API de links", () => {
     it("retorna 404 para código inexistente", async () => {
       const response = await request(app).get("/api/links/naoExiste").expect(404);
       expect(response.body).toEqual({ error: "Link não encontrado." });
+    });
+  });
+
+  describe("GET /api/links", () => {
+    it("retorna lista vazia com 200 quando não há links", async () => {
+      const response = await request(app).get("/api/links").expect(200);
+      expect(response.body).toEqual({ links: [] });
+    });
+
+    it("retorna todos os links do mais recente para o mais antigo, com valores reais do banco", async () => {
+      const first = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/primeiro" })
+        .expect(201);
+      const second = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/segundo" })
+        .expect(201);
+      const third = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/terceiro" })
+        .expect(201);
+
+      // Um acesso no link do meio para conferir o contador real na listagem.
+      await request(app).get(`/${second.body.code}`).expect(302);
+
+      // Valores persistidos, conferidos direto no SQLite.
+      const rows = db
+        .prepare("SELECT code, original_url, clicks, created_at FROM links ORDER BY id ASC")
+        .all() as Array<{
+        code: string;
+        original_url: string;
+        clicks: number;
+        created_at: string;
+      }>;
+      expect(rows).toHaveLength(3);
+
+      const response = await request(app).get("/api/links").expect(200);
+      expect(response.body.links).toHaveLength(3);
+      expect(response.body.links.map((link: { code: string }) => link.code)).toEqual([
+        third.body.code,
+        second.body.code,
+        first.body.code,
+      ]);
+      expect(response.body.links[0]).toEqual({
+        code: rows[2].code,
+        shortUrl: `${BASE_URL}/${rows[2].code}`,
+        originalUrl: rows[2].original_url,
+        clicks: rows[2].clicks,
+        createdAt: rows[2].created_at,
+      });
+      expect(response.body.links[1]).toMatchObject({
+        code: second.body.code,
+        shortUrl: `${BASE_URL}/${second.body.code}`,
+        originalUrl: "https://exemplo.com/segundo",
+        clicks: 1,
+      });
+      expect(response.body.links[2]).toMatchObject({
+        code: first.body.code,
+        originalUrl: "https://exemplo.com/primeiro",
+        clicks: 0,
+      });
     });
   });
 });

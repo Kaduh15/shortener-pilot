@@ -1,37 +1,37 @@
-# Stack local do MVP: web (nginx + build do Vite) e api (Issue #2).
+# Stack local do MVP: api (Issue #2) e web (Issue #3).
 #
-# O serviço `api` usa o código da API no root do repositório (PR #4) e só
-# funciona depois que ele estiver na branch. O web fala com a API pela mesma
-# origem, com o nginx encaminhando /api e os links curtos.
+# O `web` fala com a API pela mesma origem: o nginx encaminha /api e os
+# links curtos para o serviço `api`.
 services:
   api:
-    image: node:20-alpine
-    working_dir: /app
-    command: sh -c "npm ci && npm run build && npm start"
+    build:
+      context: ./api
+      dockerfile: Dockerfile
     environment:
-      PORT: 3000
-      BASE_URL: http://localhost:8080
+      PORT: "3000"
+      BASE_URL: "${BASE_URL:-http://localhost:3000}"
       DATABASE_PATH: /data/app.db
+    ports:
+      - "${API_PORT:-3000}:3000"
     volumes:
-      - .:/app
-      - api-node-modules:/app/node_modules
-      - api-data:/data
+      - api_data:/data
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://localhost:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
-      interval: 10s
-      timeout: 5s
+      interval: 5s
+      timeout: 3s
       retries: 10
-      start_period: 30s
 
   web:
     build:
       context: ./web
+      dockerfile: Dockerfile
+    environment:
+      VITE_API_BASE_URL: ""
     ports:
-      - "8080:80"
+      - "${WEB_PORT:-8080}:80"
     depends_on:
       api:
         condition: service_healthy
 
 volumes:
-  api-node-modules:
-  api-data:
+  api_data:

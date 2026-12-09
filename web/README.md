@@ -55,7 +55,7 @@ docker compose up --build
 
 - `web` (porta `8080`): build do Vite servido por nginx, com `/api` e links
   curtos encaminhados para a API na mesma origem.
-- `api`: código da API no root do repositório (Issue #2 / PR #4).
+- `api`: código da API em `api/` (Issue #2 / PR #4).
 
 ## Qualidade
 

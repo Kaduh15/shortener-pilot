@@ -306,6 +306,11 @@ h1 {
   flex: 0 0 auto;
 }
 
+.result-copy--copied {
+  color: var(--color-success);
+  border-color: var(--color-success);
+}
+
 .copy-feedback {
   min-height: 20px;
   margin: var(--spacing-sm) 0 0;

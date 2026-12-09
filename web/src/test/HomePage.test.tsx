@@ -141,9 +141,9 @@ describe("HomePage", () => {
     );
 
     expect(writeText).toHaveBeenCalledWith(LINK.shortUrl);
-    expect(
-      await screen.findByRole("button", { name: "Copiado!" })
-    ).toBeInTheDocument();
+    const copiedButton = await screen.findByRole("button", { name: "Copiado!" });
+    expect(copiedButton).toBeInTheDocument();
+    expect(screen.getAllByText("Copiado!")).toHaveLength(1);
   });
 
   it("orienta a cópia manual quando o clipboard é negado", async () => {
@@ -170,6 +170,7 @@ describe("HomePage", () => {
     );
 
     expect(screen.getByLabelText("URL longa")).toHaveValue("");
+    expect(screen.getByLabelText("URL longa")).toHaveFocus();
     expect(screen.queryByRole("link", { name: LINK.shortUrl })).toBeNull();
   });
 });

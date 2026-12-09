@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   ApiError,
   INVALID_URL_MESSAGE,
@@ -14,6 +14,7 @@ export function HomePage() {
   const [status, setStatus] = useState<Status>("idle");
   const [error, setError] = useState<string | null>(null);
   const [result, setResult] = useState<ShortLink | null>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const isLoading = status === "loading";
   const hasError = error !== null;
@@ -52,6 +53,7 @@ export function HomePage() {
     setResult(null);
     setError(null);
     setStatus("idle");
+    inputRef.current?.focus();
   }
 
   function handleUrlChange(value: string) {
@@ -84,6 +86,7 @@ export function HomePage() {
               id="url-input"
               name="url"
               type="url"
+              ref={inputRef}
               inputMode="url"
               autoComplete="url"
               spellCheck={false}

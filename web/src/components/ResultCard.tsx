@@ -88,7 +88,9 @@ export function ResultCard({ link, onRestart }: ResultCardProps) {
 
         <button
           type="button"
-          className="button button--secondary result-copy"
+          className={`button button--secondary result-copy${
+            copied ? " result-copy--copied" : ""
+          }`}
           onClick={handleCopy}
         >
           {copied ? "Copiado!" : "Copiar link curto"}
@@ -97,10 +99,10 @@ export function ResultCard({ link, onRestart }: ResultCardProps) {
 
       <p
         className={`copy-feedback${copyError ? " copy-feedback--error" : ""}`}
-        role={copyError ? "alert" : "status"}
+        role={copyError ? "alert" : undefined}
         aria-live="polite"
       >
-        {copyError ?? (copied ? "Copiado!" : "")}
+        {copyError ?? ""}
       </p>
 
       <button

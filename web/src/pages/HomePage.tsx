@@ -127,6 +127,10 @@ export function HomePage() {
 
         {result ? <ResultCard link={result} onRestart={restart} /> : null}
 
+        <a className="button button--secondary button--block stats-link" href="/stats">
+          Ver estatísticas
+        </a>
+
         <footer className="footer">
           Links curtos, sem complicação.
         </footer>

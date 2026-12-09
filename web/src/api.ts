@@ -5,9 +5,17 @@ export interface ShortLink {
   clicks: number;
 }
 
+export interface LinkStats extends ShortLink {
+  createdAt: string;
+}
+
 export const INVALID_URL_MESSAGE = "Informe uma URL válida.";
 export const NETWORK_ERROR_MESSAGE =
   "Não foi possível encurtar agora. Tente novamente.";
+export const STATS_ERROR_MESSAGE =
+  "Não foi possível carregar as estatísticas. Tente novamente.";
+export const STATS_DETAIL_ERROR_MESSAGE =
+  "Não foi possível carregar este link. Tente novamente.";
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "")
   .trim()
@@ -18,6 +26,44 @@ export class ApiError extends Error {
     super(message);
     this.name = "ApiError";
   }
+}
+
+export class NotFoundError extends Error {
+  constructor() {
+    super("Link não encontrado.");
+    this.name = "NotFoundError";
+  }
+}
+
+async function requestJson<T>(path: string): Promise<T> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE}${path}`);
+  } catch {
+    throw new ApiError(STATS_ERROR_MESSAGE);
+  }
+
+  if (response.status === 404) {
+    throw new NotFoundError();
+  }
+
+  if (!response.ok) {
+    throw new ApiError(STATS_ERROR_MESSAGE);
+  }
+
+  return (await response.json()) as T;
+}
+
+/** Lista todos os links, do mais recente para o mais antigo. */
+export async function listLinks(): Promise<LinkStats[]> {
+  const body = await requestJson<{ links: LinkStats[] }>("/api/links");
+  return body.links;
+}
+
+/** Detalhe de um link pelo código. Lança NotFoundError em 404. */
+export async function getLink(code: string): Promise<LinkStats> {
+  return requestJson<LinkStats>(`/api/links/${encodeURIComponent(code)}`);
 }
 
 /**

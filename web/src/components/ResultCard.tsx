@@ -61,11 +61,7 @@ export function ResultCard({ link, onRestart }: ResultCardProps) {
   }
 
   return (
-    <section
-      className="result-card"
-      aria-labelledby="result-title"
-      aria-live="polite"
-    >
+    <section className="result-card" aria-labelledby="result-title">
       <h2 id="result-title" className="sr-only">
         Link encurtado
       </h2>

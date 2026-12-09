@@ -40,8 +40,46 @@ function isUniqueViolation(error: unknown): boolean {
   }
   return (
     (error as Error & { code?: string }).code === "SQLITE_CONSTRAINT_UNIQUE" ||
-    error.message.includes("UNIQUE constraint failed: links.code")
+    error.message.includes("UNIQUE constraint failed")
   );
+}
+
+/** Nome personalizado já em uso (exato ou variando só a caixa). */
+export class LinkCodeConflictError extends Error {
+  constructor(code: string) {
+    super(`Código já em uso: ${code}`);
+    this.name = "LinkCodeConflictError";
+  }
+}
+
+/**
+ * Cria um link com o nome escolhido, sem retry: se o nome já existe (exato
+ * ou ignorando a caixa, via índice UNIQUE em lower(code)), lança
+ * LinkCodeConflictError e nunca sobrescreve o registro existente.
+ */
+export function createLinkWithCode(
+  db: Database.Database,
+  originalUrl: string,
+  code: string
+): LinkRecord {
+  const createdAt = new Date().toISOString();
+  try {
+    const info = db
+      .prepare("INSERT INTO links (code, original_url, clicks, created_at) VALUES (?, ?, 0, ?)")
+      .run(code, originalUrl, createdAt);
+    return {
+      id: Number(info.lastInsertRowid),
+      code,
+      originalUrl,
+      clicks: 0,
+      createdAt,
+    };
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      throw new LinkCodeConflictError(code);
+    }
+    throw error;
+  }
 }
 
 /**

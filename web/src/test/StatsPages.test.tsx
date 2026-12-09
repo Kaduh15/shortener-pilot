@@ -55,6 +55,7 @@ describe("StatsListPage", () => {
     expect(screen.getByText("https://exemplo.com/caminho")).toBeInTheDocument();
     expect(screen.getByText("https://sho.rt/Zz9Yx3A")).toBeInTheDocument();
     expect(screen.getAllByText(/criado em/)).toHaveLength(2);
+    expect(screen.queryByText("QR Code do link curto")).not.toBeInTheDocument();
     expect(fetchMock).toHaveBeenCalledWith("/api/links");
   });
 

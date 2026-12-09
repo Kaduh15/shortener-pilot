@@ -63,6 +63,20 @@ docker compose up -d --build api
 { "error": "Informe uma URL válida." }
 ```
 
+Nome personalizado opcional: `customCode` com 3 a 30 caracteres
+(`^[A-Za-z0-9_-]+$`, caixa preservada; ausente/vazio gera código automático).
+Nomes reservados (`stats`, `api`, `health`, `assets`, sem diferenciar caixa)
+retornam `400`; nome já em uso (exato ou variando só a caixa) retorna `409`,
+sem sobrescrever o link existente:
+
+```json
+{ "url": "https://exemplo.com/promo", "customCode": "MinhaPromo" }
+```
+
+```json
+{ "error": "Esse nome já está em uso. Escolha outro nome." }
+```
+
 ### `GET /:code`
 
 - Código existente: `302` para a URL original, com `Cache-Control: no-store`, e incremento atômico de `clicks`.

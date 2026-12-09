@@ -58,7 +58,7 @@ Base visual única do MVP. Consolida a spec do Designer na Issue #3 e vale para 
 ### Desktop (≥1024px)
 
 - Container centralizado na viewport, `max-width: 560px`, padding `48px 32px`.
-- Ordem: título, subtítulo, input, botão "Encurtar", resultado, rodapé.
+- Ordem: título, subtítulo, campo de URL, campo opcional de nome do link, botão "Encurtar", resultado, rodapé.
 - Resultado em linha: link à esquerda e botão "Copiar" à direita.
 
 ### Mobile (≤767px)
@@ -105,6 +105,19 @@ Base visual única do MVP. Consolida a spec do Designer na Issue #3 e vale para 
 - Link curto em destaque: `var(--color-primary)`, `font-size: 18px`, `font-weight: 600`.
 - Link original truncado em até 2 linhas, com `title` para o valor completo.
 
+### `QrCodeBlock` (Issue #32, feature #28)
+
+Bloco do QR Code do link curto. Aparece **somente** em dois lugares: no resultado da criação (`ResultCard` da Home) e no detalhe das estatísticas. **Nunca na lista** de estatísticas. O conteúdo do QR é sempre o `shortUrl` completo (o mesmo do botão “Copiar”), nunca a URL original longa — assim o clique continua contado. Nenhuma regra de negócio nova: geração e download vêm da #28/#33.
+
+- **Estrutura (topo → baixo):** separador `1px solid var(--color-border)`; rótulo curto **`QR Code do link curto`** (`--font-size-sm`, `--font-weight-semibold`, `--color-text-primary`); imagem do QR; legenda **`Aponte a câmera para abrir o link`** (`--font-size-sm`, `--color-text-secondary`); botão secundário **`Baixar QR Code`**.
+- **Imagem:** módulos escuros sobre fundo branco, sem inverter cores e sem usar cores da marca (exceção consciente aos tokens de cor: QR exige preto `#000000` sobre branco `#FFFFFF` para leitura impressa; não trocar por `--color-primary`). Zona de silêncio (quiet zone) mínima de **4 módulos** em volta, incluída na própria imagem gerada — não é padding CSS.
+- **Tamanho de exibição:** 160px × 160px no desktop, `max-width: 100%` e `height: auto` no mobile (nunca maior que a largura do card, nunca com rolagem lateral), centralizado no bloco; `image-rendering: pixelated` para manter os módulos nítidos ao ampliar na tela.
+- **Download:** botão `ButtonSecondary` “Baixar QR Code” (fundo transparente, borda `--color-border`, altura 48px no desktop / 44px no mobile) gerando **PNG** com pelo menos 512×512px (legível impresso em tamanho razoável, independente do tamanho de exibição de 160px), fundo branco e quiet zone de 4 módulos já embutidas. Nome do arquivo: **`qr-code-{code}.png`** (código como na URL). Desktop: botão abaixo da legenda, alinhado ao centro do bloco. Mobile: largura total do bloco, abaixo da legenda.
+- **Acessibilidade:** `alt` descrevendo o destino — **`QR Code do link curto: {shortUrl}`**; o QR nunca é a única forma de obter o link (o `shortUrl` clicável/selecionável e o botão “Copiar” continuam ao lado, como hoje). O botão de download tem nome acessível “Baixar QR Code” e foco visível no padrão dos demais botões.
+- **Gerando:** enquanto a imagem é produzida, reservar o mesmo espaço de 160px (caixa `--color-bg-page`, `--radius-md`) para não deslocar o restante do card; sem spinner nem texto extra.
+- **Erro de geração:** esconder o bloco inteiro (rótulo, imagem, legenda e botão) sem mensagem de erro e sem quebrar copiar, link curto nem estatísticas — para o usuário é como se o bloco não existisse. Nada de placeholder quebrado ou ícone genérico.
+- **Mobile (390×844):** bloco em coluna única ocupando a largura do card, QR limitado a essa largura, botão em largura total com alvo ≥44px, separador e espaçamentos `--spacing-md`; sem rolagem lateral.
+
 ## Estados
 
 ### Inicial
@@ -136,6 +149,56 @@ Base visual única do MVP. Consolida a spec do Designer na Issue #3 e vale para 
 - Texto "Este link não existe ou foi removido."
 - Botão "Voltar ao início".
 - Mesmo container e centralização da página inicial.
+
+## Nome escolhido do link (Issue #30, feature #27)
+
+Campo opcional no formulário da Home, para o visitante escolher o final do link curto (ex.: `/promocao`). Sem token/cor nova: reutiliza `InputField`, `MessageError` e os tokens existentes. Regras de formato, reservadas e unicidade vêm da #27 e do Back (#29); aqui só o visual e as mensagens.
+
+### Posição e hierarquia no formulário
+
+Ordem visual e de foco (teclado e leitor de tela): campo **URL** → campo **Nome do link** → botão **Encurtar**.
+
+1. `InputField` da URL (como hoje).
+2. Campo de nome, com `--spacing-md` (16px) de respiro entre ele e o campo de URL, e `--spacing-md` entre ele e o botão.
+3. Botão `ButtonPrimary` “Encurtar”.
+
+O resultado (`ResultCard`) não muda: exibe o `shortUrl` completo já com o nome escolhido (ou o código automático, quando o campo fica vazio), com o botão “Copiar” como hoje.
+
+### Componente `CustomLinkNameField`
+
+- Label visível associada ao input: **`Nome do link (opcional)`** (`--font-size-sm`, `--font-weight-semibold`, `--color-text-primary`).
+- Input `type="text"`, `inputMode` padrão, `autoComplete="off"`, `autoCapitalize="none"`, `spellCheck={false}` (o nome é um endereço, não texto corrido); largura 100%, altura 48px no desktop / 44px no mobile, borda `1px solid var(--color-border)`, raio `--radius-md`, fundo `--color-bg-surface`.
+- Placeholder de exemplo: **`promocao`** (minúsculo, sem acento — já ensina o formato).
+- Texto de ajuda **sempre visível** abaixo do campo (não só no foco), em `--font-size-sm`/`--color-text-secondary`: **`3 a 30 caracteres: letras, números, hífen e underscore.`**
+- Sem prefixo visual de endereço dentro do campo: nada de `/` digitável nem máscara; o `/` só aparece no `shortUrl` do resultado.
+- Sem contador de caracteres e sem validação visual nova além do padrão do `InputField`.
+
+### Estados
+
+- **Inicial:** igual ao `InputField` — borda `--color-border`, texto de ajuda visível, sem mensagem de erro. Campo vazio é válido: o envio segue e o servidor gera o código automático.
+- **Foco:** borda `2px solid var(--color-border-focus)` + `outline` visível (padrão `InputField`); ordem de tabulação URL → nome → Encurtar.
+- **Erro:** borda `1px solid var(--color-error)` no campo de nome, mensagem `MessageError` **logo abaixo do campo de nome** (ícone de alerta + texto `--color-error`, `--font-size-sm`, `aria-live="polite"`), sem apagar o que foi digitado e sem tocar no campo de URL nem no resultado. Ao corrigir o texto e reenviar, a mensagem some no sucesso.
+- **Carregando:** durante o envio, o formulário inteiro desabilita junto (nome desabilitado e esmaecido como o restante, botão com spinner “Encurtando...”); o valor digitado permanece visível.
+- **Sucesso:** o `ResultCard` mostra o `shortUrl` com o nome (`{base}/{nome}`), preservando a caixa digitada; sem mensagem de sucesso extra no campo.
+
+### Mensagens de erro do nome (server autoritativo)
+
+Exibir perto do campo de nome, distintas e curtas; nunca uma mensagem genérica quando o servidor responder uma específica. A validação do navegador é só complementar — a verdade é a API (400 inválido/reservado; 409 já em uso):
+
+| Situação | Mensagem exibida |
+|---|---|
+| Formato inválido (tamanho, espaços, acentos, barra, ponto ou outro caractere) | `Informe um nome válido: 3 a 30 caracteres, só letras, números, hífen e underscore.` |
+| Palavra reservada do sistema | `Este nome é reservado. Escolha outro nome para o link.` |
+| Nome já em uso (inclusive variando maiúscula/minúscula) | `Este nome já está em uso. Escolha outro nome para o link.` |
+| Falha de rede/servidor sem mensagem específica | `Não foi possível encurtar agora. Tente novamente.` (padrão atual, junto ao campo de URL) |
+
+O erro de URL continua como hoje, junto ao campo de URL; erros de URL e de nome nunca aparecem trocados de lugar.
+
+### Mobile (390×844) e acessibilidade
+
+- Largura 100% do container, `min-width: 0` e sem rolagem lateral; alvo de toque ≥44px no campo e no botão.
+- Label associada (`htmlFor`), texto de ajuda ligado ao input por `aria-describedby`, erro anunciado com `aria-live="polite"` sem ser a única indicação (borda + ícone + texto).
+- Foco visível nos dois campos e no botão; contraste ≥4,5:1 (tokens atuais); digitação com teclado físico ou virtual sem zoom automático pelo placeholder.
 
 ## Acessibilidade
 

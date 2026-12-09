@@ -96,6 +96,101 @@ describe("API de links", () => {
     });
   });
 
+  describe("POST /api/links com nome personalizado", () => {
+    it("cria com nome válido, redireciona e soma clique", async () => {
+      const created = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/promo", customCode: "MinhaPromo" })
+        .expect(201);
+
+      expect(created.body).toMatchObject({
+        code: "MinhaPromo",
+        shortUrl: `${BASE_URL}/MinhaPromo`,
+        originalUrl: "https://exemplo.com/promo",
+        clicks: 0,
+      });
+
+      const redirect = await request(app).get("/MinhaPromo").expect(302);
+      expect(redirect.headers.location).toBe("https://exemplo.com/promo");
+
+      const details = await request(app).get("/api/links/MinhaPromo").expect(200);
+      expect(details.body.clicks).toBe(1);
+    });
+
+    it.each([
+      ["ausente", undefined],
+      ["vazia", ""],
+      ["só espaços", "   "],
+    ])("sem nome (%s) gera código automático como antes", async (_label, customCode) => {
+      const body: Record<string, string> = { url: "https://exemplo.com/auto" };
+      if (customCode !== undefined) {
+        body.customCode = customCode;
+      }
+      const created = await request(app).post("/api/links").send(body).expect(201);
+      expect(created.body.code).toMatch(/^[0-9A-Za-z]{7}$/);
+      expect(created.body.shortUrl).toBe(`${BASE_URL}/${created.body.code}`);
+    });
+
+    it("duplicado exato retorna 409 sem criar nem sobrescrever", async () => {
+      await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/original", customCode: "Promo" })
+        .expect(201);
+
+      const conflict = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/outra", customCode: "Promo" })
+        .expect(409);
+      expect(conflict.body).toEqual({ error: "Esse nome já está em uso. Escolha outro nome." });
+      expect(countLinks(db)).toBe(1);
+
+      const redirect = await request(app).get("/Promo").expect(302);
+      expect(redirect.headers.location).toBe("https://exemplo.com/original");
+    });
+
+    it("duplicado variando só a caixa retorna 409", async () => {
+      await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/original", customCode: "Promocao" })
+        .expect(201);
+
+      const conflict = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/outra", customCode: "promocao" })
+        .expect(409);
+      expect(conflict.body).toEqual({ error: "Esse nome já está em uso. Escolha outro nome." });
+      expect(countLinks(db)).toBe(1);
+    });
+
+    it.each([
+      ["curto demais", "ab"],
+      ["longo demais", "a".repeat(31)],
+      ["com espaço interno", "minha promo"],
+      ["com acento", "promoção"],
+      ["com barra", "minha/promo"],
+      ["com ponto", "minha.promo"],
+    ])("nome inválido (%s) retorna 400 com mensagem e não cria registro", async (_label, customCode) => {
+      const response = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/x", customCode })
+        .expect(400);
+      expect(response.body.error).toContain("Nome inválido.");
+      expect(countLinks(db)).toBe(0);
+    });
+
+    it.each(["stats", "API", "health", "Assets"])(
+      "nome reservado (%s) retorna 400 sem criar registro",
+      async (customCode) => {
+        const response = await request(app)
+          .post("/api/links")
+          .send({ url: "https://exemplo.com/x", customCode })
+          .expect(400);
+        expect(response.body).toEqual({ error: "Esse nome é reservado. Escolha outro nome." });
+        expect(countLinks(db)).toBe(0);
+      }
+    );
+  });
+
   describe("GET /:code", () => {
     it("redireciona 302 para a URL original com Cache-Control no-store", async () => {
       const created = await request(app)

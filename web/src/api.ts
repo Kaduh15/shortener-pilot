@@ -22,9 +22,12 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "")
   .replace(/\/+$/, "");
 
 export class ApiError extends Error {
-  constructor(message: string) {
+  readonly status?: number;
+
+  constructor(message: string, status?: number) {
     super(message);
     this.name = "ApiError";
+    this.status = status;
   }
 }
 
@@ -68,16 +71,20 @@ export async function getLink(code: string): Promise<LinkStats> {
 
 /**
  * Cria o link curto na API da Issue #2.
- * `400` devolve a mensagem do contrato; falha de rede recebe texto próprio.
+ * `customCode` é opcional (Issue #29): ausente/vazio gera o código automático.
+ * `400`/`409` devolvem a mensagem do contrato; falha de rede recebe texto próprio.
  */
-export async function shortenUrl(url: string): Promise<ShortLink> {
+export async function shortenUrl(
+  url: string,
+  customCode?: string
+): Promise<ShortLink> {
   let response: Response;
 
   try {
     response = await fetch(`${API_BASE}/api/links`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ url }),
+      body: JSON.stringify(customCode ? { url, customCode } : { url }),
     });
   } catch {
     throw new ApiError(NETWORK_ERROR_MESSAGE);
@@ -93,7 +100,7 @@ export async function shortenUrl(url: string): Promise<ShortLink> {
     } catch {
       // Corpo sem JSON: mantém a mensagem padrão do contrato.
     }
-    throw new ApiError(message);
+    throw new ApiError(message, response.status);
   }
 
   return (await response.json()) as ShortLink;

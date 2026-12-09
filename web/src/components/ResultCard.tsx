@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ShortLink } from "../api";
+import { QrCodeBlock } from "./QrCodeBlock";
 
 interface ResultCardProps {
   link: ShortLink;
@@ -100,6 +101,8 @@ export function ResultCard({ link, onRestart }: ResultCardProps) {
       >
         {copyError ?? ""}
       </p>
+
+      <QrCodeBlock shortUrl={link.shortUrl} code={link.code} />
 
       <button
         type="button"

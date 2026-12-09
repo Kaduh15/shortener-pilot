@@ -6,6 +6,7 @@ import {
   type LinkStats,
 } from "../api";
 import { formatClicks, formatDate, formatDateTime } from "../format";
+import { QrCodeBlock } from "../components/QrCodeBlock";
 
 type State =
   | { status: "loading" }
@@ -139,6 +140,13 @@ export function StatsDetailPage({ code }: StatsDetailPageProps) {
               </dd>
             </div>
           </dl>
+        ) : null}
+
+        {state.status === "success" ? (
+          <QrCodeBlock
+            shortUrl={state.link.shortUrl}
+            code={state.link.code}
+          />
         ) : null}
 
         <footer className="footer">Links curtos, sem complicação.</footer>

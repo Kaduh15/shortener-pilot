@@ -83,6 +83,36 @@ describe("HomePage", () => {
     expect(screen.queryByText(LINK.shortUrl)).not.toBeInTheDocument();
   });
 
+  it("mantém erro de rede/5xx no campo de URL mesmo com nome preenchido", async () => {
+    fetchMock.mockResolvedValue(
+      jsonResponse(500, { error: "Falha inesperada no servidor." })
+    );
+
+    const user = userEvent.setup();
+    render(<HomePage />);
+    await user.type(
+      screen.getByLabelText("URL longa"),
+      "https://exemplo.com/caminho"
+    );
+    await user.type(
+      screen.getByLabelText("Nome do link (opcional)"),
+      "promocao"
+    );
+    await user.click(screen.getByRole("button", { name: "Encurtar" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Falha inesperada no servidor."
+    );
+    expect(screen.getByLabelText("URL longa")).toHaveAttribute(
+      "aria-invalid",
+      "true"
+    );
+    expect(screen.getByLabelText("Nome do link (opcional)")).toHaveAttribute(
+      "aria-invalid",
+      "false"
+    );
+  });
+
   it("exibe mensagem própria quando a rede falha", async () => {
     fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
 
@@ -152,7 +182,8 @@ describe("HomePage", () => {
     }
   );
 
-  it("valida campo vazio e não chama a API", async () => {    const user = userEvent.setup();
+  it("valida campo vazio e não chama a API", async () => {
+    const user = userEvent.setup();
     render(<HomePage />);
     await user.click(screen.getByRole("button", { name: "Encurtar" }));
 

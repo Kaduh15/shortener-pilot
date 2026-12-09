@@ -22,9 +22,12 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? "")
   .replace(/\/+$/, "");
 
 export class ApiError extends Error {
-  constructor(message: string) {
+  readonly status?: number;
+
+  constructor(message: string, status?: number) {
     super(message);
     this.name = "ApiError";
+    this.status = status;
   }
 }
 
@@ -97,7 +100,7 @@ export async function shortenUrl(
     } catch {
       // Corpo sem JSON: mantém a mensagem padrão do contrato.
     }
-    throw new ApiError(message);
+    throw new ApiError(message, response.status);
   }
 
   return (await response.json()) as ShortLink;

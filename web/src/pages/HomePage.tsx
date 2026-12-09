@@ -47,9 +47,14 @@ export function HomePage() {
     } catch (cause) {
       const message =
         cause instanceof ApiError ? cause.message : NETWORK_ERROR_MESSAGE;
-      // A API não diz qual campo falhou: a mensagem de URL é conhecida e o
-      // restante (nome inválido/reservado/em uso) pertence ao campo de nome.
-      if (trimmedName && message !== INVALID_URL_MESSAGE) {
+      // A API não diz qual campo falhou: só 400 de nome (mensagem diferente da
+      // de URL) e 409 pertencem ao campo de nome. Rede/5xx ficam no campo de URL.
+      const isNameError =
+        cause instanceof ApiError &&
+        trimmedName !== "" &&
+        (cause.status === 409 ||
+          (cause.status === 400 && message !== INVALID_URL_MESSAGE));
+      if (isNameError) {
         setNameError(message);
       } else {
         setUrlError(message);

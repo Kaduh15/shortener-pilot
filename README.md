@@ -1,101 +1,30 @@
 # Shortener Pilot
 
-API do encurtador de links (MVP): cria códigos curtos únicos, redireciona e conta cliques.
+Monorepo do encurtador de links (MVP), separado por responsabilidade:
 
-## Stack
+| Pasta | Conteúdo | Dono |
+|---|---|---|
+| `api/` | API Node.js + TypeScript + Express + SQLite: encurtar, redirecionar e contar cliques | Back (Issue #2) |
+| `web/` | Página inicial do encurtador (React/Vite) | Front (Issue #3) |
+| `docs/` | Design system e documentos do produto | Design/PO |
 
-- Node.js 20 + TypeScript + Express
-- SQLite (`better-sqlite3`) com migrações versionadas
-- Validação com Zod
-- Testes com Vitest + Supertest
-
-## Rodando localmente
+## Subir tudo com Docker
 
 ```bash
+cp api/.env.example api/.env   # ajuste BASE_URL se necessário
+docker compose up -d --build
+```
+
+- API: `docker compose up -d --build api` em `http://localhost:3000`
+- Web: serviço `web` preparado no `docker-compose.yml`; o `web/Dockerfile` é responsabilidade do Dev Front (Issue #3)
+
+## Rodar sem Docker
+
+```bash
+cd api
 npm install
-cp .env.example .env   # opcional, ajuste as variáveis
+cp .env.example .env
 npm run dev
 ```
 
-O banco é criado em `data/app.db` (ignorado no git). Para produção:
-
-```bash
-npm run build
-npm start
-```
-
-## Variáveis de ambiente
-
-| Variável        | Padrão                | Descrição                                    |
-| --------------- | --------------------- | -------------------------------------------- |
-| `PORT`          | `3000`                | Porta HTTP                                   |
-| `BASE_URL`      | `http://localhost:PORT` | Base usada para montar o `shortUrl`        |
-| `DATABASE_PATH` | `data/app.db`         | Caminho do arquivo SQLite                    |
-
-## Endpoints
-
-### `POST /api/links`
-
-```json
-{ "url": "https://exemplo.com/caminho" }
-```
-
-`201`:
-
-```json
-{
-  "code": "Ab3xY9z",
-  "shortUrl": "https://<BASE_URL>/Ab3xY9z",
-  "originalUrl": "https://exemplo.com/caminho",
-  "clicks": 0
-}
-```
-
-`400` (vazia, inválida, não `http/https` ou acima de 2048 caracteres):
-
-```json
-{ "error": "Informe uma URL válida." }
-```
-
-### `GET /:code`
-
-- Código existente: `302` para a URL original, com `Cache-Control: no-store`, e incremento atômico de `clicks`.
-- Código inexistente: `404` com página HTML "Link não encontrado" e link para a página inicial. Não incrementa contador.
-
-### `GET /api/links/:code`
-
-Apoio ao QA (não é tela do produto).
-
-`200`:
-
-```json
-{
-  "code": "Ab3xY9z",
-  "originalUrl": "https://exemplo.com/caminho",
-  "clicks": 1,
-  "createdAt": "2026-12-09T13:48:52.000Z"
-}
-```
-
-`404`:
-
-```json
-{ "error": "Link não encontrado." }
-```
-
-### `GET /health`
-
-```json
-{ "status": "ok" }
-```
-
-## Testes e qualidade
-
-```bash
-npm run lint
-npm run typecheck
-npm run test
-npm run build
-```
-
-Os testes de integração usam banco SQLite temporário por teste, incluindo colisão de código e incremento concorrente de cliques.
+Detalhes de rotas, payloads e testes estão em [`api/README.md`](api/README.md).

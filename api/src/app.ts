@@ -1,7 +1,14 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import type Database from "better-sqlite3";
-import { createLink, findByCode, listLinks, registerAccess } from "./links";
-import { validateUrl } from "./validation";
+import {
+  createLink,
+  createLinkWithCode,
+  findByCode,
+  LinkCodeConflictError,
+  listLinks,
+  registerAccess,
+} from "./links";
+import { validateCustomCode, validateUrl } from "./validation";
 
 export interface AppOptions {
   db: Database.Database;
@@ -11,6 +18,7 @@ export interface AppOptions {
 
 export const INVALID_URL_MESSAGE = "Informe uma URL válida.";
 export const NOT_FOUND_MESSAGE = "Link não encontrado.";
+export const CUSTOM_CODE_CONFLICT_MESSAGE = "Esse nome já está em uso. Escolha outro nome.";
 
 function notFoundPage(): string {
   return `<!doctype html>
@@ -51,7 +59,24 @@ export function createApp({ db, baseUrl, codeGenerator }: AppOptions): express.E
       return;
     }
 
-    const link = createLink(db, validation.url, codeGenerator);
+    const customCode = validateCustomCode(req.body?.customCode);
+    if (!customCode.ok) {
+      res.status(400).json({ error: customCode.message });
+      return;
+    }
+
+    let link;
+    try {
+      link = customCode.customCode
+        ? createLinkWithCode(db, validation.url, customCode.customCode)
+        : createLink(db, validation.url, codeGenerator);
+    } catch (error) {
+      if (error instanceof LinkCodeConflictError) {
+        res.status(409).json({ error: CUSTOM_CODE_CONFLICT_MESSAGE });
+        return;
+      }
+      throw error;
+    }
     res.status(201).json({
       code: link.code,
       shortUrl: `${baseUrl}/${link.code}`,

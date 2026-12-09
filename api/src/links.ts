@@ -80,6 +80,19 @@ export function createLink(
   throw new Error("Não foi possível gerar um código único.");
 }
 
+/**
+ * Lista todos os links, mais recentes primeiro (created_at DESC, id DESC).
+ * Consulta somente leitura; sem paginação neste MVP.
+ */
+export function listLinks(db: Database.Database): LinkRecord[] {
+  const rows = db
+    .prepare(
+      "SELECT id, code, original_url, clicks, created_at FROM links ORDER BY created_at DESC, id DESC"
+    )
+    .all() as LinkRow[];
+  return rows.map(toLinkRecord);
+}
+
 export function findByCode(db: Database.Database, code: string): LinkRecord | null {
   const row = db
     .prepare("SELECT id, code, original_url, clicks, created_at FROM links WHERE code = ?")

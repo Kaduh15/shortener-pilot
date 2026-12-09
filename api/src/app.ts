@@ -1,6 +1,6 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import type Database from "better-sqlite3";
-import { createLink, findByCode, registerAccess } from "./links";
+import { createLink, findByCode, listLinks, registerAccess } from "./links";
 import { validateUrl } from "./validation";
 
 export interface AppOptions {
@@ -60,6 +60,17 @@ export function createApp({ db, baseUrl, codeGenerator }: AppOptions): express.E
     });
   });
 
+  app.get("/api/links", (_req: Request, res: Response) => {
+    const links = listLinks(db).map((link) => ({
+      code: link.code,
+      shortUrl: `${baseUrl}/${link.code}`,
+      originalUrl: link.originalUrl,
+      clicks: link.clicks,
+      createdAt: link.createdAt,
+    }));
+    res.status(200).json({ links });
+  });
+
   app.get("/api/links/:code", (req: Request, res: Response) => {
     const link = findByCode(db, req.params.code);
     if (!link) {
@@ -68,6 +79,7 @@ export function createApp({ db, baseUrl, codeGenerator }: AppOptions): express.E
     }
     res.status(200).json({
       code: link.code,
+      shortUrl: `${baseUrl}/${link.code}`,
       originalUrl: link.originalUrl,
       clicks: link.clicks,
       createdAt: link.createdAt,

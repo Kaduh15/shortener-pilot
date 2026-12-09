@@ -1,3 +1,7 @@
+# Stack local do MVP: api (Issue #2) e web (Issue #3).
+#
+# O `web` fala com a API pela mesma origem: o nginx encaminha /api e os
+# links curtos para o serviço `api`.
 services:
   api:
     build:
@@ -17,9 +21,6 @@ services:
       timeout: 3s
       retries: 10
 
-  # Serviço preparado para o front. O web/Dockerfile é responsabilidade
-  # do Dev Front (Issue #3 / PR #6); até ele existir, suba só a api com
-  # `docker compose up -d --build api`.
   web:
     build:
       context: ./web
@@ -27,7 +28,7 @@ services:
     environment:
       VITE_API_BASE_URL: ""
     ports:
-      - "${WEB_PORT:-5173}:5173"
+      - "${WEB_PORT:-8080}:80"
     depends_on:
       api:
         condition: service_healthy

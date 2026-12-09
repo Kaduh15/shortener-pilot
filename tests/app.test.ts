@@ -1,0 +1,219 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import type Database from "better-sqlite3";
+import request from "supertest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { createApp } from "../src/app";
+import { createDatabase } from "../src/db";
+import { createLink, findByCode } from "../src/links";
+
+const BASE_URL = "https://sho.rt";
+
+function countLinks(db: Database.Database): number {
+  return (db.prepare("SELECT COUNT(*) AS total FROM links").get() as { total: number }).total;
+}
+
+describe("API de links", () => {
+  let db: Database.Database;
+  let tempDir: string;
+  let app: ReturnType<typeof createApp>;
+
+  beforeEach(() => {
+    tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "shortener-"));
+    db = createDatabase(path.join(tempDir, "app.db"));
+    app = createApp({ db, baseUrl: BASE_URL });
+  });
+
+  afterEach(() => {
+    db.close();
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it("GET /health responde ok", async () => {
+    const response = await request(app).get("/health").expect(200);
+    expect(response.body).toEqual({ status: "ok" });
+  });
+
+  describe("POST /api/links", () => {
+    it("cria link com URL válida e retorna 201", async () => {
+      const response = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/caminho" })
+        .expect(201);
+
+      expect(response.body).toMatchObject({
+        originalUrl: "https://exemplo.com/caminho",
+        clicks: 0,
+      });
+      expect(response.body.code).toMatch(/^[0-9A-Za-z]{7}$/);
+      expect(response.body.shortUrl).toBe(`${BASE_URL}/${response.body.code}`);
+      expect(countLinks(db)).toBe(1);
+    });
+
+    it.each([
+      ["vazia", ""],
+      ["só espaços", "   "],
+      ["sem protocolo", "exemplo.com"],
+      ["texto qualquer", "nao e url"],
+      ["protocolo não permitido", "ftp://exemplo.com"],
+      ["javascript:", "javascript:alert(1)"],
+      ["data:", "data:text/html,<h1>x</h1>"],
+    ])("rejeita URL %s com 400 e não cria registro", async (_label, url) => {
+      const response = await request(app).post("/api/links").send({ url }).expect(400);
+
+      expect(response.body).toEqual({ error: "Informe uma URL válida." });
+      expect(countLinks(db)).toBe(0);
+    });
+
+    it("rejeita corpo sem o campo url", async () => {
+      const response = await request(app).post("/api/links").send({}).expect(400);
+      expect(response.body).toEqual({ error: "Informe uma URL válida." });
+      expect(countLinks(db)).toBe(0);
+    });
+
+    it("rejeita JSON malformado com a mesma mensagem", async () => {
+      const response = await request(app)
+        .post("/api/links")
+        .set("Content-Type", "application/json")
+        .send("{ url: ")
+        .expect(400);
+      expect(response.body).toEqual({ error: "Informe uma URL válida." });
+    });
+
+    it("urls iguais recebem códigos diferentes", async () => {
+      const first = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/mesma" })
+        .expect(201);
+      const second = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/mesma" })
+        .expect(201);
+
+      expect(first.body.code).not.toBe(second.body.code);
+      expect(countLinks(db)).toBe(2);
+    });
+  });
+
+  describe("GET /:code", () => {
+    it("redireciona 302 para a URL original com Cache-Control no-store", async () => {
+      const created = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/destino" })
+        .expect(201);
+
+      const response = await request(app).get(`/${created.body.code}`).expect(302);
+      expect(response.headers.location).toBe("https://exemplo.com/destino");
+      expect(response.headers["cache-control"]).toBe("no-store");
+    });
+
+    it("soma exatamente +1 por acesso válido", async () => {
+      const created = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/contar" })
+        .expect(201);
+      const { code } = created.body;
+
+      await request(app).get(`/${code}`).expect(302);
+      await request(app).get(`/${code}`).expect(302);
+      await request(app).get(`/${code}`).expect(302);
+
+      const details = await request(app).get(`/api/links/${code}`).expect(200);
+      expect(details.body.clicks).toBe(3);
+    });
+
+    it("não conta cliques concorrentes a menos", async () => {
+      const created = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/concorrente" })
+        .expect(201);
+      const { code } = created.body;
+
+      await Promise.all(Array.from({ length: 10 }, () => request(app).get(`/${code}`)));
+
+      const details = await request(app).get(`/api/links/${code}`).expect(200);
+      expect(details.body.clicks).toBe(10);
+    });
+  });
+
+  describe("GET /:code inexistente", () => {
+    it("retorna 404 com página de erro, sem redirecionar e sem contar clique", async () => {
+      const created = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/existente" })
+        .expect(201);
+
+      const response = await request(app).get("/codigoInexistente").expect(404);
+      expect(response.headers.location).toBeUndefined();
+      expect(response.headers["content-type"]).toContain("text/html");
+      expect(response.text).toContain("Link não encontrado");
+      expect(response.text).toContain('href="/"');
+
+      const details = await request(app).get(`/api/links/${created.body.code}`).expect(200);
+      expect(details.body.clicks).toBe(0);
+      expect(countLinks(db)).toBe(1);
+    });
+  });
+
+  describe("GET /api/links/:code", () => {
+    it("retorna os dados do link incluindo createdAt ISO-8601", async () => {
+      const created = await request(app)
+        .post("/api/links")
+        .send({ url: "https://exemplo.com/detalhe" })
+        .expect(201);
+
+      const response = await request(app).get(`/api/links/${created.body.code}`).expect(200);
+      expect(response.body).toMatchObject({
+        code: created.body.code,
+        originalUrl: "https://exemplo.com/detalhe",
+        clicks: 0,
+      });
+      expect(new Date(response.body.createdAt).toISOString()).toBe(response.body.createdAt);
+    });
+
+    it("retorna 404 para código inexistente", async () => {
+      const response = await request(app).get("/api/links/naoExiste").expect(404);
+      expect(response.body).toEqual({ error: "Link não encontrado." });
+    });
+  });
+});
+
+describe("colisão de códigos", () => {
+  it("tenta outro código quando o banco já tem o código sorteado", () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "shortener-collision-"));
+    const db = createDatabase(path.join(tempDir, "app.db"));
+    const sequence = ["AAAAAAA", "AAAAAAA", "BBBBBBB"];
+    let index = 0;
+    const generator = () => sequence[index++];
+
+    try {
+      const first = createLink(db, "https://exemplo.com/1", generator);
+      const second = createLink(db, "https://exemplo.com/2", generator);
+
+      expect(first.code).toBe("AAAAAAA");
+      expect(second.code).toBe("BBBBBBB");
+      expect(findByCode(db, "AAAAAAA")?.originalUrl).toBe("https://exemplo.com/1");
+      expect(findByCode(db, "BBBBBBB")?.originalUrl).toBe("https://exemplo.com/2");
+    } finally {
+      db.close();
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+
+  it("desiste após 5 colisões e não grava registro extra", () => {
+    const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "shortener-collision-"));
+    const db = createDatabase(path.join(tempDir, "app.db"));
+
+    try {
+      createLink(db, "https://exemplo.com/1", () => "FIXED00");
+      expect(() =>
+        createLink(db, "https://exemplo.com/2", () => "FIXED00", 5)
+      ).toThrow();
+      expect(countLinks(db)).toBe(1);
+    } finally {
+      db.close();
+      fs.rmSync(tempDir, { recursive: true, force: true });
+    }
+  });
+});
